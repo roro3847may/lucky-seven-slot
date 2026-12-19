@@ -4,5 +4,5 @@
 
 - 배팅 1만 / 5만 / 10만원, 상·중·하·양 대각선 5라인에 1/5씩
 - 콤보: 당첨 배수만큼 게이지 누적, 7칸마다 총 배수 +1, 꽝이면 초기화
-- 반칸 정지 확률 57% → 콤보 포함 환급률 약 95% (`tools/balance_sim.py`)
+- 반칸 정지 확률 63% → 콤보 포함 환급률 약 95% (`tools/balance_sim.py`)
 - 순수 HTML/CSS/JS 정적 사이트 — Render Static Site로 배포 (`render.yaml`)

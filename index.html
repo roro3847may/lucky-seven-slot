@@ -22,7 +22,7 @@
       <stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#c77d00"/>
     </linearGradient>
     <linearGradient id="gSpade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#9fb4ff"/><stop offset=".45" stop-color="#3b4fd8"/><stop offset="1" stop-color="#141a5c"/>
+      <stop offset="0" stop-color="#5a5a66"/><stop offset=".45" stop-color="#1b1b22"/><stop offset="1" stop-color="#000"/>
     </linearGradient>
     <linearGradient id="gRed" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ff8a8a"/><stop offset=".4" stop-color="#ff1f3d"/><stop offset="1" stop-color="#8c0018"/>
@@ -55,7 +55,7 @@
     <symbol id="sym-spade" viewBox="0 0 100 100">
       <g filter="url(#fShadow)">
         <path d="M50 12 C38 30 16 42 16 60 C16 74 30 80 42 72 C40 80 36 86 30 90 L70 90 C64 86 60 80 58 72 C70 80 84 74 84 60 C84 42 62 30 50 12 Z"
-              fill="url(#gSpade)" stroke="#dfe6ff" stroke-width="2.5" stroke-linejoin="round"/>
+              fill="url(#gSpade)" stroke="#9aa0ad" stroke-width="2.5" stroke-linejoin="round"/>
         <path d="M44 24 C38 32 28 40 25 50" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".55"/>
       </g>
     </symbol>
@@ -91,7 +91,6 @@
   <header class="top">
     <h1 class="logo"><span class="l7">7</span>LUCKY SEVEN<span class="sub">반칸 슬롯</span></h1>
     <div class="topbtns">
-      <button id="btnInfo" class="icon-btn" title="규칙 · 확률">?</button>
       <button id="btnSound" class="icon-btn" title="사운드">🔊</button>
     </div>
   </header>
@@ -114,13 +113,6 @@
     </div>
 
     <div class="window-wrap">
-      <div class="line-tags left">
-        <span class="tag" data-line="d1" style="top:12.5%">↘</span>
-        <span class="tag" data-line="top" style="top:25%">상</span>
-        <span class="tag" data-line="mid" style="top:50%">중</span>
-        <span class="tag" data-line="bot" style="top:75%">하</span>
-        <span class="tag" data-line="d2" style="top:87.5%">↗</span>
-      </div>
       <div class="window" id="window">
         <div class="reels">
           <div class="reel" id="reel0"><div class="strip"></div></div>
@@ -137,16 +129,8 @@
         <div class="glass"></div>
         <div class="win-pop" id="winPop"></div>
       </div>
-      <div class="line-tags right">
-        <span class="tag" data-line="d2" style="top:12.5%">↗</span>
-        <span class="tag" data-line="top" style="top:25%">상</span>
-        <span class="tag" data-line="mid" style="top:50%">중</span>
-        <span class="tag" data-line="bot" style="top:75%">하</span>
-        <span class="tag" data-line="d1" style="top:87.5%">↘</span>
-      </div>
     </div>
 
-    <div class="msg" id="msg">SPIN을 눌러 시작하세요</div>
 
     <div class="controls">
       <div class="meter">
@@ -171,9 +155,8 @@
     <div class="spin-row">
       <button id="btnAuto" class="small-btn">AUTO</button>
       <button id="btnSpin" class="spin-btn"><span>SPIN</span></button>
-      <button id="btnRefill" class="small-btn">충전</button>
+      <button id="btnRefill" class="small-btn" disabled>복구<br><small>100만</small></button>
     </div>
-    <div class="hint">스페이스바로도 돌릴 수 있어요</div>
   </section>
 
   <section class="stats">
@@ -195,56 +178,12 @@
       <div class="pt"><span class="pt-syms"><svg><use href="#sym-spade"/></svg></span><b>×10</b><em>라인에 스페이드 딱 1개</em></div>
       <div class="pt"><span class="pt-syms"><svg><use href="#sym-heart"/></svg><svg><use href="#sym-heart"/></svg><svg><use href="#sym-heart"/></svg></span><b>×7</b></div>
       <div class="pt"><span class="pt-syms"><svg><use href="#sym-heart"/></svg><svg><use href="#sym-heart"/></svg></span><b>×5</b><em>라인에 하트 2개</em></div>
+      <div class="pt"><span class="pt-syms"><svg><use href="#sym-r7"/></svg><svg><use href="#sym-b7"/></svg></span><b>×1</b><em>라인에 7(색 무관) 1~2개</em></div>
     </div>
   </section>
 
   <footer>가상 머니 시뮬레이션입니다 · 실제 돈은 오가지 않아요</footer>
 </main>
-
-<!-- 규칙/확률 모달 -->
-<div class="modal" id="modal" hidden>
-  <div class="modal-card">
-    <button class="modal-x" id="modalX">✕</button>
-    <h2>규칙</h2>
-    <ul>
-      <li>릴 3개, 창은 <b>2칸</b> 높이. 각 릴은 <b>정칸</b> 또는 <b>반칸</b>으로 멈춥니다.</li>
-      <li>정칸으로 멈추면 심볼 2개가 <b>상·하</b> 자리에, 반칸으로 멈추면 심볼 1개가 <b>중</b> 자리에 옵니다. 반쯤 잘려 보이는 심볼은 판정하지 않아요.</li>
-      <li>판정 라인은 <b>상·중·하·양 대각선</b> 5개. 배팅금은 5라인에 1/5씩 나뉩니다. 라인의 세 자리가 모두 채워져야 판정돼요.</li>
-      <li>여러 라인이 동시에 맞으면 배수를 각각 더합니다. 한 라인에서는 가장 높은 배수 하나만 적용돼요.</li>
-      <li><b>콤보</b>: 당첨될 때마다 그 판의 배수 합만큼 게이지가 쌓이고, 7칸마다 총 배수가 1씩 올라요 (×1 → ×2 → …). 0원이 나오면 게이지가 초기화됩니다.</li>
-      <li>당첨금 = 라인 배팅 × (맞은 배수 합) × 그 판 시작 시점의 총 배수.</li>
-    </ul>
-
-    <h2>확률 (약식 계산)</h2>
-    <p class="note">심볼은 릴마다 20개 풀(동전 4, 스페이드 5, 빨강7 1, 검정7 3, 하트 7)에서 칸마다 독립으로 뽑힙니다. 한 칸 확률: 동전 20% · 스페이드 25% · 빨강7 5% · 검정7 15% · 하트 35%.</p>
-    <table>
-      <thead><tr><th>정지 모양 (반칸 확률 57%)</th><th>확률</th><th>살아있는 라인</th></tr></thead>
-      <tbody>
-        <tr><td>정 · 정 · 정</td><td>7.95%</td><td>상, 하</td></tr>
-        <tr><td>반 · 반 · 반</td><td>18.52%</td><td>중</td></tr>
-        <tr><td>정 · 반 · 정</td><td>10.54%</td><td>양 대각선</td></tr>
-        <tr><td>그 외 5가지</td><td>62.99%</td><td>없음 (꽝)</td></tr>
-      </tbody>
-    </table>
-    <table>
-      <thead><tr><th>살아있는 라인 1개의 결과</th><th>확률</th></tr></thead>
-      <tbody>
-        <tr><td>빨강7 3개 ×100</td><td>0.0125% (1/8000)</td></tr>
-        <tr><td>검정7 3개 ×50</td><td>0.34%</td></tr>
-        <tr><td>7 섞어서 3개 ×30</td><td>0.45%</td></tr>
-        <tr><td>동전 3개 ×20</td><td>0.80%</td></tr>
-        <tr><td>스페이드 딱 1개 ×10</td><td>42.19%</td></tr>
-        <tr><td>하트 3개 ×7</td><td>4.29%</td></tr>
-        <tr><td>하트 2개 ×5</td><td>14.70%</td></tr>
-        <tr><td>꽝</td><td>37.23%</td></tr>
-      </tbody>
-    </table>
-    <p class="note">라인 1개 기대 배수 ≈ 5.73배, 한 판 평균 살아있는 라인 ≈ 0.555개.<br>
-      → 콤보 없이 환급률 ≈ <b>63.6%</b>, 콤보 포함 ≈ <b>95%</b> (150만 판 시뮬레이션). 한 판 당첨 확률 ≈ 27%.</p>
-    <h2>밸런스 메모</h2>
-    <p class="note">배수·심볼 구성은 그대로 두고, <b>반칸으로 멈출 확률(57%)</b> 하나로 밸런스를 맞췄어요. 정칸이 많을수록 상·하 두 라인이 살아나 후해지고, 반칸이 섞이면 라인이 안 맞는 판이 늘어납니다. 콤보가 이어질 때 크게 터지는 구조라, 기본 환급률은 낮게 두고 콤보로 95%까지 끌어올렸어요.</p>
-  </div>
-</div>
 
 <div class="bigwin" id="bigwin" hidden>
   <div class="bw-title" id="bwTitle">BIG WIN</div>

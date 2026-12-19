@@ -3,12 +3,12 @@
    LUCKY SEVEN · 반칸 슬롯
    - 3릴, 창 2칸, 릴마다 정칸/반칸 정지
    - 판정 라인: 상(top) 중(mid) 하(bot) 대각↘(d1) 대각↗(d2)
-   - 밸런스: HALF_P (반칸 정지 확률) = 0.57 → 콤보 포함 RTP ≈ 95%
+   - 밸런스: HALF_P (반칸 정지 확률) = 0.63 → 콤보 포함 RTP ≈ 95%
    ========================================================= */
 
 const SYMBOL_WEIGHTS = { coin: 4, spade: 5, r7: 1, b7: 3, heart: 7 }; // 릴당 20개 풀
 const POOL = Object.entries(SYMBOL_WEIGHTS).flatMap(([s, w]) => Array(w).fill(s));
-const HALF_P = 0.57;
+const HALF_P = 0.63;
 const BETS = [10000, 50000, 100000];
 const START_BALANCE = 1000000;
 const COMBO_STEP = 7;
@@ -34,6 +34,8 @@ function evalLine(c) {
   if (n('spade') === 1) cand.push([10, '스페이드 1개']);
   if (n('heart') === 3) cand.push([7, '하트 3개']);
   else if (n('heart') === 2) cand.push([5, '하트 2개']);
+  const sevens = n('r7') + n('b7');
+  if (sevens === 1 || sevens === 2) cand.push([1, `7 ${sevens}개`]);
   if (!cand.length) return { mult: 0, label: '' };
   cand.sort((a, b) => b[0] - a[0]);
   return { mult: cand[0][0], label: cand[0][1] };
@@ -133,82 +135,86 @@ function renderUI() {
   $('stCombo').textContent = '×' + s.maxMult;
   $('btnSound').textContent = state.muted ? '🔇' : '🔊';
   $('btnAuto').classList.toggle('on', state.auto);
+  const rb = $('btnRefill'); const ok = !state.spinning && state.balance < Math.min(...BETS);
+  rb.disabled = !ok; rb.classList.toggle('ready', ok);
 }
 function renderCombo() {
   const lv = level();
   $('comboMult').textContent = '×' + totalMult();
-  $('comboText').textContent = `${state.gauge % COMBO_STEP} / ${COMBO_STEP}` + (lv ? `  (누적 ${state.gauge})` : '');
+  $('comboText').textContent = `${state.gauge % COMBO_STEP} / ${COMBO_STEP}`;
   $('cgFill').style.width = (state.gauge % COMBO_STEP) / COMBO_STEP * 100 + '%';
   $('comboBadge').classList.toggle('hot', lv >= 2);
 }
 function save() { store.set('balance', state.balance); store.set('bet', state.bet); store.set('stats', state.stats); }
-function setMsg(html, cls = '') { const m = $('msg'); m.innerHTML = html; m.className = 'msg ' + cls; }
+function setMsg() {}
 
 function clearMarks() {
   document.querySelectorAll('.tag, .paylines polyline').forEach(e => e.classList.remove('live', 'win'));
-  reels.forEach(r => r.el.classList.remove('half', 'full', 'anticip'));
+  reels.forEach(r => r.el.classList.remove('anticip'));
+  $('window').classList.remove('dim');
 }
 
-/* ---------- 사운드 (WebAudio 합성) ---------- */
+/* ---------- 사운드 (WebAudio 합성, 부드러운 톤) ---------- */
 const Snd = (() => {
-  let ctx, master;
+  let ctx, master, verb;
   function ac() {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = 0.5;
-      const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = 0.32;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.3;
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 3;
+      master.connect(lp); lp.connect(comp); comp.connect(ctx.destination);
+      // 짧은 잔향(피드백 딜레이)으로 둥글게
+      verb = ctx.createDelay(); verb.delayTime.value = 0.09;
+      const fb = ctx.createGain(); fb.gain.value = 0.25;
+      const wet = ctx.createGain(); wet.gain.value = 0.18;
+      verb.connect(fb); fb.connect(verb); verb.connect(wet); wet.connect(lp);
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   }
-  function tone(freq, dur, { type = 'sine', vol = 0.3, at = 0, slide = 0, attack = 0.005 } = {}) {
+  function tone(freq, dur, { type = 'sine', vol = 0.2, at = 0, slide = 0, attack = 0.015 } = {}) {
     if (state.muted) return; const c = ac(); const t = c.currentTime + at;
     const o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(master); g.connect(verb); o.start(t); o.stop(t + dur + 0.05);
   }
-  function noise(dur, { vol = 0.2, at = 0, hp = 1000 } = {}) {
-    if (state.muted) return; const c = ac(); const t = c.currentTime + at;
-    const buf = c.createBuffer(1, c.sampleRate * dur, c.sampleRate); const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-    const s = c.createBufferSource(); s.buffer = buf;
-    const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
-    const g = c.createGain(); g.gain.value = vol;
-    s.connect(f); f.connect(g); g.connect(master); s.start(t);
+  function bell(freq, dur, vol, at) { // 부드러운 벨: 기음 + 약한 배음
+    tone(freq, dur, { type: 'sine', vol, at, attack: 0.008 });
+    tone(freq * 2, dur * 0.6, { type: 'sine', vol: vol * 0.25, at, attack: 0.008 });
   }
   const notes = n => 440 * Math.pow(2, (n - 69) / 12);
   return {
     unlock: () => ac(),
-    click: () => { tone(900, 0.05, { type: 'square', vol: 0.08 }); },
-    lever: () => { noise(0.25, { vol: 0.25, hp: 400 }); tone(220, 0.25, { type: 'sawtooth', vol: 0.12, slide: 2.2 }); },
-    tick: () => { tone(1500 + Math.random() * 300, 0.025, { type: 'square', vol: 0.035 }); },
-    stop: (i) => { tone(140 - i * 10, 0.18, { type: 'sine', vol: 0.5, slide: 0.45 }); noise(0.06, { vol: 0.18, hp: 2500 }); tone(600 + i * 120, 0.06, { type: 'triangle', vol: 0.15 }); },
-    anticip: () => { for (let i = 0; i < 10; i++) tone(notes(60 + i * 2), 0.12, { type: 'triangle', vol: 0.12, at: i * 0.11 }); },
-    lose: () => { tone(300, 0.15, { type: 'triangle', vol: 0.08, slide: 0.7 }); },
+    click: () => tone(660, 0.08, { vol: 0.08 }),
+    lever: () => { tone(180, 0.35, { type: 'triangle', vol: 0.12, slide: 1.8, attack: 0.04 }); },
+    tick: () => tone(1050 + Math.random() * 120, 0.03, { vol: 0.025, attack: 0.004 }),
+    stop: (i) => { tone(110 - i * 8, 0.22, { vol: 0.32, slide: 0.6, attack: 0.006 }); tone(520 + i * 90, 0.1, { type: 'triangle', vol: 0.06 }); },
+    anticip: () => { for (let i = 0; i < 10; i++) bell(notes(60 + i * 2), 0.2, 0.07, i * 0.11); },
+    lose: () => tone(280, 0.25, { vol: 0.06, slide: 0.8, attack: 0.03 }),
     win: (big = 0) => {
       const seq = [72, 76, 79, 84, 88, 91];
-      const n = big ? 6 : 4;
-      seq.slice(0, n).forEach((m, i) => { tone(notes(m), 0.22, { type: 'triangle', vol: 0.22, at: i * 0.075 }); tone(notes(m + 12), 0.12, { type: 'sine', vol: 0.08, at: i * 0.075 }); });
-      for (let i = 0; i < (big ? 14 : 5); i++) tone(2400 + Math.random() * 1600, 0.08, { type: 'sine', vol: 0.06, at: 0.3 + i * 0.07 });
+      seq.slice(0, big ? 6 : 4).forEach((m, i) => bell(notes(m), 0.45, 0.13, i * 0.09));
+      for (let i = 0; i < (big ? 10 : 4); i++) bell(1800 + Math.random() * 900, 0.15, 0.025, 0.35 + i * 0.08);
     },
     fanfare: (mega) => {
       const mel = mega ? [67, 72, 76, 79, 76, 79, 84, 84, 88] : [67, 72, 76, 79, 84, 79, 84];
       mel.forEach((m, i) => {
-        tone(notes(m), 0.32, { type: 'sawtooth', vol: 0.1, at: i * 0.14 });
-        tone(notes(m), 0.32, { type: 'square', vol: 0.06, at: i * 0.14 });
-        tone(notes(m - 24), 0.3, { type: 'triangle', vol: 0.15, at: i * 0.14 });
+        bell(notes(m), 0.5, 0.12, i * 0.15);
+        tone(notes(m - 12), 0.45, { type: 'triangle', vol: 0.06, at: i * 0.15, attack: 0.03 });
+        tone(notes(m - 24), 0.5, { vol: 0.1, at: i * 0.15, attack: 0.03 });
       });
-      for (let i = 0; i < 40; i++) tone(2000 + Math.random() * 2500, 0.07, { type: 'sine', vol: 0.05, at: 0.2 + i * 0.06 });
+      for (let i = 0; i < 24; i++) bell(1600 + Math.random() * 1400, 0.12, 0.02, 0.25 + i * 0.09);
     },
     levelUp: () => {
-      tone(300, 0.5, { type: 'sawtooth', vol: 0.12, slide: 4 });
-      [84, 88, 91, 96].forEach((m, i) => tone(notes(m), 0.3, { type: 'sine', vol: 0.18, at: 0.35 + i * 0.07 }));
+      tone(320, 0.5, { type: 'triangle', vol: 0.07, slide: 3, attack: 0.05 });
+      [84, 88, 91, 96].forEach((m, i) => bell(notes(m), 0.4, 0.1, 0.3 + i * 0.08));
     },
-    comboBreak: () => { tone(500, 0.45, { type: 'sawtooth', vol: 0.12, slide: 0.25 }); noise(0.2, { vol: 0.12, hp: 300, at: 0.05 }); },
-    coin: () => { tone(1800 + Math.random() * 800, 0.07, { type: 'square', vol: 0.03 }); },
+    comboBreak: () => { tone(440, 0.5, { type: 'triangle', vol: 0.08, slide: 0.4, attack: 0.02 }); },
+    coin: () => bell(1500 + Math.random() * 600, 0.12, 0.02, 0),
   };
 })();
 
@@ -290,7 +296,6 @@ function spinReel(i, res, dur) {
       r.strip.innerHTML = res.seg.map(cellHTML).join('');
       setK(r.strip, res.off);
       r.el.classList.remove('bump'); void r.el.offsetWidth; r.el.classList.add('bump');
-      r.el.classList.add(res.half ? 'half' : 'full');
       // 판정 안 되는 칸은 흐리게
       const cs = r.strip.children;
       [...cs].forEach((c, k) => { const judged = Object.values(res.idx).includes(k); if (!judged) c.classList.add('dead'); });
@@ -306,7 +311,8 @@ async function spin() {
   if (state.spinning) return;
   Snd.unlock();
   if (state.balance < state.bet) {
-    setMsg('잔액이 부족해요. <b>충전</b>을 눌러 주세요', 'bad'); state.auto = false; renderUI(); Snd.lose(); return;
+    const rb = $('btnRefill'); rb.classList.remove('nudge'); void rb.offsetWidth; rb.classList.add('nudge');
+    state.auto = false; renderUI(); Snd.lose(); return;
   }
   state.spinning = true;
   $('btnSpin').disabled = true; document.querySelectorAll('.bet-btn').forEach(b => b.disabled = true);
@@ -353,7 +359,9 @@ async function settle(result) {
       $('comboGauge').classList.remove('break'); void $('comboGauge').offsetWidth; $('comboGauge').classList.add('break');
       Snd.comboBreak();
       if (lost > 1) setMsg(`COMBO BREAK! 총 배수 ×${lost} → ×1`, 'bad');
+      const f = $('flash'); f.classList.add('red'); flash(); setTimeout(() => f.classList.remove('red'), 650);
     } else Snd.lose();
+    $('window').classList.add('dim');
     return;
   }
 
@@ -372,7 +380,7 @@ async function settle(result) {
   const detail = ev.wins.map(w => `${LINES[w.id].name} ${w.label} ×${w.mult}`).join(' + ');
   setMsg(`${detail}${mult > 1 ? ` → 콤보 ×${mult}` : ''} = <b>+${fmt(payout)}</b>`, 'good');
 
-  const pop = $('winPop'); pop.textContent = `×${ev.base * mult}`; pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
+  const pop = $('winPop'); pop.innerHTML = `×${ev.base * mult}<small>+${short(payout)}</small>`; pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
   ev.wins.forEach(w => w.cells.forEach(([r]) => { const [x, y] = centerOf(reels[r].el); fx.sparks(x, y, 10, 6); }));
   countUp($('lastWin'), payout, 700);
 
@@ -431,19 +439,18 @@ document.querySelectorAll('.bet-btn').forEach(b => b.addEventListener('click', (
   if (state.spinning) return; state.bet = +b.dataset.bet; Snd.unlock(); Snd.click(); save(); renderUI();
 }));
 $('btnAuto').addEventListener('click', () => { Snd.unlock(); Snd.click(); state.auto = !state.auto; renderUI(); if (state.auto && !state.spinning) spin(); });
+const MIN_BET = Math.min(...BETS);
+const canRestore = () => !state.spinning && state.balance < MIN_BET; // 0원(최소 배팅 불가) 상태에서만
 $('btnRefill').addEventListener('click', () => {
+  if (!canRestore()) return;
   Snd.unlock(); Snd.click();
-  if (state.balance >= state.bet * 10 && !confirm('아직 잔액이 있어요. 100만원으로 초기화할까요?')) return;
-  state.balance = START_BALANCE; save(); renderUI(); setMsg('100만원으로 충전했어요', 'good');
-  const [x, y] = centerOf($('balance')); fx.coins(x, y, 25, .8); coinRain(6);
+  state.balance = START_BALANCE; state.gauge = 0; save(); renderUI();
+  const bal = $('balance'); bal.classList.remove('tick'); void bal.offsetWidth; bal.classList.add('tick');
+  const [x, y] = centerOf(bal); fx.coins(x, y, 25, .8); fx.ring(x, y, '#3be8ff'); coinRain(6);
 });
 $('btnSound').addEventListener('click', () => { state.muted = !state.muted; store.set('muted', state.muted); Snd.unlock(); Snd.click(); renderUI(); });
-$('btnInfo').addEventListener('click', () => { $('modal').hidden = false; Snd.unlock(); Snd.click(); });
-$('modalX').addEventListener('click', () => $('modal').hidden = true);
-$('modal').addEventListener('click', e => { if (e.target.id === 'modal') $('modal').hidden = true; });
 document.addEventListener('keydown', e => {
-  if (e.code === 'Space') { e.preventDefault(); if (!$('modal').hidden) return; spin(); }
-  if (e.code === 'Escape') $('modal').hidden = true;
+  if (e.code === 'Space') { e.preventDefault(); spin(); }
 });
 addEventListener('resize', buildMarquee);
 

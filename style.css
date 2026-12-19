@@ -103,7 +103,7 @@ body::before{ /* 은은한 별빛 */
 
 /* 릴 창 */
 .window-wrap{position:relative;display:flex;align-items:stretch;justify-content:center;gap:6px}
-.line-tags{position:relative;width:26px}
+.line-tags{display:none}
 .tag{position:absolute;left:50%;transform:translate(-50%,-50%);width:24px;height:22px;border-radius:7px;display:flex;align-items:center;justify-content:center;
   font-size:12px;font-weight:900;background:#2a0b36;color:#8d6fa0;border:1px solid #ffffff1f;transition:.2s}
 .tag.live{background:#3d1557;color:#fff;border-color:#b06bff;box-shadow:0 0 8px #b06bff88}
@@ -123,10 +123,6 @@ body::before{ /* 은은한 별빛 */
 .reel.bump .strip{animation:none}
 .reel.bump{animation:bump .28s ease-out}
 @keyframes bump{30%{transform:translateY(6px)}65%{transform:translateY(-2px)}}
-.reel.half::after{ /* 반칸 표시 */
-  content:"반칸";position:absolute;right:4px;top:4px;font-size:10px;font-weight:900;color:#fff;background:#b06bffcc;padding:1px 5px;border-radius:6px;z-index:3}
-.reel.full::after{
-  content:"정칸";position:absolute;right:4px;top:4px;font-size:10px;font-weight:900;color:#fff;background:#3b9cffcc;padding:1px 5px;border-radius:6px;z-index:3}
 .reel.anticip{box-shadow:inset 0 0 0 4px #ff3d8b, inset 0 0 30px #ff3d8b88;animation:antic .3s ease-in-out infinite alternate}
 @keyframes antic{to{box-shadow:inset 0 0 0 4px #ffcf3f, inset 0 0 40px #ffcf3faa}}
 .cell.dead svg{opacity:.45;filter:grayscale(.6)}
@@ -185,6 +181,7 @@ body::before{ /* 은은한 별빛 */
 @keyframes spinRing{to{transform:rotate(360deg)}}
 @keyframes breathe{50%{box-shadow:0 0 44px 14px #ff2d5599}}
 .small-btn{width:76px;height:48px;border-radius:14px;border:2px solid #ffcf3f88;background:#2a0b36;color:#ffe9a8;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit;transition:.15s}
+.small-btn small{display:block;font-size:10px;font-weight:700;color:#c9a9dd;line-height:1.1}
 .small-btn:hover{background:#3d1557}
 .small-btn.on{background:linear-gradient(180deg,#3be8ff,#1d7fbf);color:#00202c;border-color:#fff;box-shadow:0 0 14px #3be8ff}
 .hint{text-align:center;font-size:11px;color:#8d6fa0;margin-top:14px}
@@ -246,3 +243,15 @@ footer{text-align:center;font-size:11px;color:#6d5480;margin-top:20px}
   .bet-btn{font-size:12px;padding:6px 0}
 
 }
+
+.controls{margin-top:16px}
+#flash.red{background:radial-gradient(circle,#ff2d5555 0%,#ff2d5522 40%,transparent 70%)}
+.small-btn.nudge{animation:nudge .5s ease-in-out 3;border-color:#3be8ff;box-shadow:0 0 18px #3be8ff}
+@keyframes nudge{25%{transform:translateX(-5px) scale(1.08)}75%{transform:translateX(5px) scale(1.08)}}
+.window.dim .reels{filter:saturate(.5) brightness(.85);transition:filter .3s}
+.window .reels{transition:filter .3s}
+.win-pop small{display:block;font-size:.45em;-webkit-text-stroke:1px #6b2a00;text-align:center;color:#fff1a8}
+.small-btn:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(.7)}
+.small-btn.ready{background:linear-gradient(180deg,#3be8ff,#1d7fbf);color:#00202c;border-color:#fff;animation:breatheB 1.4s ease-in-out infinite}
+.small-btn.ready small{color:#00384d}
+@keyframes breatheB{50%{box-shadow:0 0 22px #3be8ff;transform:scale(1.06)}}
