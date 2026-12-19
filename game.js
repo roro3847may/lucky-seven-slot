@@ -1,73 +1,56 @@
 'use strict';
 /* =========================================================
-   LUCKY SEVEN · 반칸 슬롯
-   - 3릴, 창 2칸, 릴마다 정칸/반칸 정지
-   - 판정 라인: 상(top) 중(mid) 하(bot) 대각↘(d1) 대각↗(d2)
-   - 밸런스: HALF_P (반칸 정지 확률) = 0.63 → 콤보 포함 RTP ≈ 95%
+   LUCKY SEVEN
+   - 3릴 × 1칸, 가운데 한 줄만 판정
+   - 릴당 400칸: 빨강7 1, 검정7 3, 스페이드·클로버·하트·다이아 각 99
+   - 콤보 포함 RTP ≈ 52%, 당첨(0.5배 포함) 확률 ≈ 51.5%  (tools/balance_sim.py)
    ========================================================= */
 
-const SYMBOL_WEIGHTS = { coin: 4, spade: 5, r7: 1, b7: 3, heart: 7 }; // 릴당 20개 풀
+const SYMBOL_WEIGHTS = { r7: 1, b7: 3, spade: 99, club: 99, heart: 99, diamond: 99 };
 const POOL = Object.entries(SYMBOL_WEIGHTS).flatMap(([s, w]) => Array(w).fill(s));
-const HALF_P = 0.63;
 const BETS = [10000, 50000, 100000];
 const START_BALANCE = 1000000;
 const COMBO_STEP = 7;
+const RED = new Set(['r7', 'heart', 'diamond']);
+const BLACK = new Set(['b7', 'spade', 'club']);
+const SEVEN = new Set(['r7', 'b7']);
+const SUITS = ['spade', 'club', 'heart', 'diamond'];
 
-const LINES = {
-  top: { name: '상',     pos: ['t', 't', 't'] },
-  mid: { name: '중',     pos: ['m', 'm', 'm'] },
-  bot: { name: '하',     pos: ['b', 'b', 'b'] },
-  d1:  { name: '대각↘', pos: ['t', 'm', 'b'] },
-  d2:  { name: '대각↗', pos: ['b', 'm', 't'] },
-};
-const SYM_NAME = { coin: '동전', spade: '스페이드', r7: '빨강7', b7: '검정7', heart: '하트' };
-
-/* ---------- 판정 ---------- */
+/* ---------- 판정 (가운데 줄 3칸) ---------- */
 function evalLine(c) {
-  // c: 심볼 3개 배열 (null 없음). 가장 높은 배수 하나 반환
   const n = s => c.filter(x => x === s).length;
-  const cand = [];
-  if (n('r7') === 3) cand.push([100, '빨강7 3개']);
-  if (n('b7') === 3) cand.push([50, '검정7 3개']);
-  if (c.every(x => x === 'r7' || x === 'b7')) cand.push([30, '7 3개']);
-  if (n('coin') === 3) cand.push([20, '동전 3개']);
-  if (n('spade') === 1) cand.push([10, '스페이드 1개']);
-  if (n('heart') === 3) cand.push([7, '하트 3개']);
-  else if (n('heart') === 2) cand.push([5, '하트 2개']);
-  const sevens = n('r7') + n('b7');
-  if (sevens === 1 || sevens === 2) cand.push([1, `7 ${sevens}개`]);
-  if (!cand.length) return { mult: 0, label: '' };
-  cand.sort((a, b) => b[0] - a[0]);
-  return { mult: cand[0][0], label: cand[0][1] };
+  const n7 = n('r7') + n('b7');
+  const allRed = c.every(x => RED.has(x)), allBlack = c.every(x => BLACK.has(x));
+  if (n('r7') === 3) return { mult: 100, tier: 'jackpot' };
+  if (n('b7') === 3) return { mult: 40, tier: 'jackpot' };
+  if (n7 === 3) return { mult: 20, tier: 'jackpot' };
+  if (n7 >= 1) {
+    if (allRed) return { mult: 7, tier: 'seven' };
+    if (allBlack) return { mult: 6, tier: 'seven' };
+    return { mult: 3, tier: 'seven' };
+  }
+  if (SUITS.some(s => n(s) === 3)) return { mult: 3, tier: 'triple' };
+  if (c[0] === c[1] || c[1] === c[2]) return { mult: 0.5, tier: 'pair' };
+  if (allRed || allBlack) return { mult: 0.5, tier: 'color' };
+  return { mult: 0, tier: '' };
 }
 
 function rand(arr) { return arr[(Math.random() * arr.length) | 0]; }
 function rollSym() { return rand(POOL); }
 
+const OFF = -1.7; // 창 높이 1.6칸: 가운데 칸 + 위아래 살짝
 function rollResult() {
-  // 릴별: half 여부, 판정 칸(t/m/b), 화면에 그릴 4칸 세그먼트
   return [0, 1, 2].map(() => {
-    const half = Math.random() < HALF_P;
-    if (half) {
-      const seg = [rollSym(), rollSym(), rollSym(), rollSym()]; // [위패딩, 반쪽위, 중, 반쪽아래]
-      return { half, seg, off: -0.5, pos: { t: null, m: seg[2], b: null }, idx: { m: 2 } };
-    } else {
-      const seg = [rollSym(), rollSym(), rollSym(), rollSym()]; // [위패딩, 상, 하, 아래패딩]
-      return { half, seg, off: -1, pos: { t: seg[1], m: null, b: seg[2] }, idx: { t: 1, b: 2 } };
-    }
+    const seg = [rollSym(), rollSym(), rollSym(), rollSym()]; // [패딩, 위(살짝), 가운데(판정), 아래(살짝)]
+    return { seg, off: OFF, pos: { m: seg[2] }, idx: { m: 2 } };
   });
 }
 
 function evaluate(result) {
-  const wins = [], live = [];
-  for (const [id, L] of Object.entries(LINES)) {
-    const syms = L.pos.map((p, r) => result[r].pos[p]);
-    if (syms.some(s => s === null)) continue;
-    live.push(id);
-    const e = evalLine(syms);
-    if (e.mult > 0) wins.push({ id, ...e, cells: L.pos.map((p, r) => [r, result[r].idx[p]]) });
-  }
-  return { wins, live, base: wins.reduce((a, w) => a + w.mult, 0) };
+  const syms = result.map(r => r.pos.m);
+  const e = evalLine(syms);
+  const wins = e.mult > 0 ? [{ id: 'mid', ...e, cells: [[0, 2], [1, 2], [2, 2]] }] : [];
+  return { wins, live: ['mid'], base: e.mult, tier: e.tier };
 }
 
 /* ---------- 상태 ---------- */
@@ -93,7 +76,7 @@ const fmt = n => n.toLocaleString('ko-KR') + '원';
 const short = n => n >= 10000 ? (n / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '만' : n.toLocaleString('ko-KR');
 const reels = [0, 1, 2].map(i => {
   const el = $('reel' + i);
-  return { el, strip: el.querySelector('.strip'), seg: null, off: -1 };
+  return { el, strip: el.querySelector('.strip'), seg: null, off: OFF };
 });
 
 function cellHTML(sym) { return `<div class="cell" data-s="${sym}"><svg viewBox="0 0 100 100"><use href="#sym-${sym}"/></svg></div>`; }
@@ -102,7 +85,7 @@ function setK(strip, k) { strip.style.transform = `translateY(calc(var(--cell) *
 function initReels() {
   reels.forEach(r => {
     r.seg = [rollSym(), rollSym(), rollSym(), rollSym()];
-    r.off = -1;
+    r.off = OFF;
     r.strip.innerHTML = r.seg.map(cellHTML).join('');
     r.strip.style.transition = 'none';
     setK(r.strip, r.off);
@@ -124,7 +107,6 @@ function buildMarquee() {
 function renderUI() {
   $('balance').textContent = fmt(state.balance);
   document.querySelectorAll('.bet-btn').forEach(b => b.classList.toggle('on', +b.dataset.bet === state.bet));
-  $('lineBet').textContent = `라인당 ${fmt(state.bet / 5)}`;
   renderCombo();
   const s = state.stats;
   $('stSpins').textContent = s.spins.toLocaleString();
@@ -141,7 +123,8 @@ function renderUI() {
 function renderCombo() {
   const lv = level();
   $('comboMult').textContent = '×' + totalMult();
-  $('comboText').textContent = `${state.gauge % COMBO_STEP} / ${COMBO_STEP}`;
+  const gr = Math.round((state.gauge % COMBO_STEP) * 10) / 10;
+  $('comboText').textContent = `${gr} / ${COMBO_STEP}`;
   $('cgFill').style.width = (state.gauge % COMBO_STEP) / COMBO_STEP * 100 + '%';
   $('comboBadge').classList.toggle('hot', lv >= 2);
 }
@@ -318,8 +301,7 @@ async function spin() {
   $('btnSpin').disabled = true; document.querySelectorAll('.bet-btn').forEach(b => b.disabled = true);
   clearMarks();
   state.balance -= state.bet; state.stats.spins++; state.stats.bet += state.bet;
-  renderUI(); setMsg('돌아가는 중…');
-  Snd.lever();
+  renderUI(); Snd.lever();
 
   const result = rollResult();
   // 긴장감: 1·2번 릴 모두 7이 판정칸에 있으면 3번 릴 지연
@@ -327,9 +309,7 @@ async function spin() {
   const durs = [1100, 1500, tension ? 3300 : 1900];
   const tickTimer = setInterval(() => Snd.tick(), 70);
   const ps = result.map((res, i) => spinReel(i, res, durs[i]));
-  if (tension) {
-    ps[1].then(() => { reels[2].el.classList.add('anticip'); setMsg('두근두근… <b>7</b>이 두 개!', 'good'); Snd.anticip(); });
-  }
+  if (tension) ps[1].then(() => { reels[2].el.classList.add('anticip'); Snd.anticip(); });
   await Promise.all(ps);
   clearInterval(tickTimer);
   reels[2].el.classList.remove('anticip');
@@ -344,21 +324,18 @@ async function spin() {
 async function settle(result) {
   const ev = evaluate(result);
   ev.live.forEach(id => document.querySelectorAll(`[data-line="${id}"]`).forEach(e => e.classList.add('live')));
-  const lineBet = state.bet / 5;
+  const lineBet = state.bet;
   const prevLevel = level();
   const mult = totalMult();
 
   if (ev.base === 0) {
     const broke = state.gauge > 0;
     $('lastWin').textContent = '0원';
-    if (!ev.live.length) setMsg('판정 라인이 하나도 안 맞았어요 (정칸/반칸 엇갈림)', 'bad');
-    else setMsg(`라인 ${ev.live.map(id => LINES[id].name).join(', ')} 판정 — 꽝`, 'bad');
     if (broke) {
       const lost = totalMult();
       state.gauge = 0; renderCombo();
       $('comboGauge').classList.remove('break'); void $('comboGauge').offsetWidth; $('comboGauge').classList.add('break');
       Snd.comboBreak();
-      if (lost > 1) setMsg(`COMBO BREAK! 총 배수 ×${lost} → ×1`, 'bad');
       const f = $('flash'); f.classList.add('red'); flash(); setTimeout(() => f.classList.remove('red'), 650);
     } else Snd.lose();
     $('window').classList.add('dim');
@@ -375,10 +352,8 @@ async function settle(result) {
     w.cells.forEach(([r, k]) => reels[r].strip.children[k]?.classList.add('hit'));
   });
 
-  const ratio = payout / state.bet; // 총 배팅 대비
+  const ratio = payout / state.bet; // 배팅 대비
   const winEl = $('window'); const [cx, cy] = centerOf(winEl);
-  const detail = ev.wins.map(w => `${LINES[w.id].name} ${w.label} ×${w.mult}`).join(' + ');
-  setMsg(`${detail}${mult > 1 ? ` → 콤보 ×${mult}` : ''} = <b>+${fmt(payout)}</b>`, 'good');
 
   const pop = $('winPop'); pop.innerHTML = `×${ev.base * mult}<small>+${short(payout)}</small>`; pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
   ev.wins.forEach(w => w.cells.forEach(([r]) => { const [x, y] = centerOf(reels[r].el); fx.sparks(x, y, 10, 6); }));
@@ -403,7 +378,6 @@ async function settle(result) {
     const b = $('comboBadge'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up');
     const [bx, by] = centerOf(b); fx.ring(bx, by, '#ffcf3f'); fx.ring(bx, by, '#ff3d8b'); fx.sparks(bx, by, 30, 10);
     Snd.levelUp();
-    setMsg(`COMBO UP! 총 배수 <b>×${totalMult()}</b> — 다음 당첨부터 적용`, 'good');
   }
   await sleep(ratio >= 3 ? 700 : 350);
 }

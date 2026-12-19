@@ -1,5 +1,5 @@
 :root{
-  --cell: min(118px, calc((100vw - 110px) / 3));
+  --cell: min(132px, calc((100vw - 70px) / 3));
   --gold:#ffcf3f;
   --gold2:#f59e0b;
   --pink:#ff3d8b;
@@ -110,7 +110,7 @@ body::before{ /* 은은한 별빛 */
 .tag.win{background:linear-gradient(180deg,#fff1a8,#f5a400);color:#4a2400;border-color:#fff;box-shadow:0 0 14px #ffcf3f;animation:tagPop .6s ease-out}
 @keyframes tagPop{40%{transform:translate(-50%,-50%) scale(1.4)}}
 
-.window{position:relative;width:calc(var(--cell) * 3 + 0px);height:calc(var(--cell) * 2);border-radius:14px;overflow:hidden;
+.window{position:relative;width:calc(var(--cell) * 3 + 0px);height:calc(var(--cell) * 1.6);border-radius:14px;overflow:hidden;
   background:#fff;box-shadow:0 0 0 4px #1a0624,0 0 0 7px #ffcf3f,0 0 22px #ffcf3f66, inset 0 0 0 1px #0003}
 .reels{display:flex;height:100%}
 .reel{position:relative;width:var(--cell);height:100%;overflow:hidden;
@@ -133,11 +133,12 @@ body::before{ /* 은은한 별빛 */
 
 .glass{position:absolute;inset:0;pointer-events:none;
   background:
-    linear-gradient(180deg,#0006 0%,transparent 16%,transparent 84%,#0006 100%),
+    linear-gradient(180deg,#000a 0%,#0004 18%,transparent 19%,transparent 81%,#0004 82%,#000a 100%),
     linear-gradient(115deg,transparent 30%,#ffffff40 38%,transparent 46%)}
 .paylines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .paylines polyline{fill:none;stroke:transparent;stroke-width:5;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
 .paylines polyline.live{stroke:#b06bff55;stroke-width:2;stroke-dasharray:6 6}
+.paylines polyline{stroke:#ff3d8b44;stroke-width:2}
 .paylines polyline.win{stroke:#ffcf3f;stroke-width:5;filter:drop-shadow(0 0 5px #ff9d00);stroke-dasharray:14 8;animation:march .6s linear infinite}
 @keyframes march{to{stroke-dashoffset:-22}}
 .win-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.5);opacity:0;z-index:4;pointer-events:none;
